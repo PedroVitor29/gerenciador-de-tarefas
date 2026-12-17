@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="claro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TaskFlow | Gerenciador de Tarefas</title>
+  <style>
+    /* Decisão de design: todas as cores em variáveis, assim o tema escuro é só trocar os valores */
+    :root {
+      --fundo: #eef0f7;
+      --card: #ffffff;
+      --borda: #e3e6f0;
+      --texto: #1f2430;
+      --suave: #7a8196;
+      --principal: #4357d6;
+      --principal-claro: #e8ebfd;
+      --alta: #e5484d;
+      --media: #f5a524;
+      --baixa: #2fa36b;
+      --sombra: 0 4px 18px rgba(30, 40, 90, 0.08);
+    }
+    :root[data-tema="escuro"] {
+      --fundo: #12141c;
+      --card: #1b1e2a;
+      --borda: #2b2f40;
+      --texto: #eceef6;
+      --suave: #98a0b8;
+      --principal: #7487ff;
+      --principal-claro: #262b45;
+      --sombra: 0 4px 18px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: var(--fundo);
+      color: var(--texto);
+      min-height: 100vh;
+    }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+
+    /* Cabeçalho */
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    header h1 { margin: 0; font-size: 26px; color: var(--principal); }
+    header p { margin: 2px 0 0; color: var(--suave); font-size: 14px; }
+    .btn {
+      background: var(--principal); color: #fff; border: none; border-radius: 10px;
+      padding: 10px 16px; font-size: 14px; cursor: pointer; font-weight: 600;
+    }
+    .btn:hover { filter: brightness(1.08); }
+    .btn.sec { background: var(--principal-claro); color: var(--principal); }
+    .btn.perigo { background: transparent; color: var(--alta); border: 1px solid var(--alta); }
+
+    .card {
+      background: var(--card); border: 1px solid var(--borda);
+      border-radius: 14px; padding: 18px; box-shadow: var(--sombra);
+    }
+    .card h2 { margin: 0 0 14px; font-size: 15px; color: var(--suave); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+
+    /* Dashboard */
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+    .stat .numero { font-size: 34px; font-weight: 700; line-height: 1.1; }
+    .stat .rotulo { color: var(--suave); font-size: 13px; margin-top: 4px; }
+    .stat.total .numero { color: var(--principal); }
+    .stat.pend .numero { color: var(--media); }
+    .stat.feitas .numero { color: var(--baixa); }
+    .stat.atrasadas .numero { color: var(--alta); }
+
+    .graficos { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 14px; margin-bottom: 20px; }
+    .rosca-area { display: flex; align-items: center; gap: 16px; }
+    .rosca {
+      width: 120px; height: 120px; border-radius: 50%;
+      display: grid; place-items: center; flex-shrink: 0;
+      background: conic-gradient(var(--baixa) 0%, var(--borda) 0);
+    }
+    .rosca .miolo {
+      width: 82px; height: 82px; border-radius: 50%; background: var(--card);
+      display: grid; place-items: center; font-weight: 700; font-size: 22px;
+    }
+    .legenda { font-size: 13px; color: var(--suave); line-height: 1.8; }
+
+    .barra-linha { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 13px; }
+    .barra-linha .nome { width: 52px; color: var(--suave); }
+    .barra-fundo { flex: 1; height: 10px; background: var(--borda); border-radius: 6px; overflow: hidden; }
+    .barra-valor { height: 100%; border-radius: 6px; transition: width .4s; width: 0; }
+    .barra-linha .qtd { width: 22px; text-align: right; font-weight: 600; }
+
+    .semana { display: flex; align-items: flex-end; justify-content: space-between; height: 110px; gap: 8px; }
+    .coluna { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
+    .coluna .pilar { width: 100%; max-width: 30px; background: var(--principal); border-radius: 6px 6px 0 0; min-height: 3px; transition: height .4s; opacity: .85; }
+    .coluna .dia { font-size: 11px; color: var(--suave); }
+    .coluna .n { font-size: 11px; font-weight: 600; }
+
+    /* Nova tarefa */
+    .nova { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 10px; margin-bottom: 20px; align-items: end; }
+    label { display: block; font-size: 12px; color: var(--suave); margin-bottom: 4px; font-weight: 600; }
+    input[type="text"], input[type="date"], select {
+      width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--borda);
+      background: var(--fundo); color: var(--texto); font-size: 14px;
+    }
+    input:focus, select:focus { outline: 2px solid var(--principal); }
+    .erro { color: var(--alta); font-size: 13px; min-height: 18px; margin: -10px 0 10px; }
+
+    /* Barra de ferramentas */
+    .ferramentas { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+    .ferramentas input[type="text"] { max-width: 240px; }
+    .ferramentas select { max-width: 170px; }
+    .filtros { display: flex; gap: 6px; flex-wrap: wrap; }
+    .filtros button {
+      border: 1px solid var(--borda); background: var(--card); color: var(--suave);
+      border-radius: 20px; padding: 7px 14px; cursor: pointer; font-size: 13px;
+    }
+    .filtros button.ativo { background: var(--principal); color: #fff; border-color: var(--principal); }
+    .espaco { flex: 1; }
+
+    /* Lista */
+    ul { list-style: none; margin: 0; padding: 0; }
+    li.tarefa {
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 4px; border-bottom: 1px solid var(--borda);
+    }
+    li.tarefa:last-child { border-bottom: none; }
+    li.tarefa input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--principal); cursor: pointer; }
+    .faixa { width: 5px; align-self: stretch; border-radius: 4px; }
+    .corpo { flex: 1; min-width: 0; }
+    .titulo { font-size: 15px; word-break: break-word; }
+    li.feita .titulo { text-decoration: line-through; color: var(--suave); }
+    .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 5px; font-size: 12px; color: var(--suave); }
+    .tag { background: var(--principal-claro); color: var(--principal); padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+    .tag.atraso { background: rgba(229,72,77,.15); color: var(--alta); }
+    .acoes { display: flex; gap: 6px; }
+    .icone {
+      border: 1px solid var(--borda); background: var(--card); color: var(--suave);
+      border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 13px;
+    }
+    .icone:hover { color: var(--principal); border-color: var(--principal); }
+    .icone.del:hover { color: var(--alta); border-color: var(--alta); }
+    .edicao { width: 100%; }
+    .vazio { text-align: center; color: var(--suave); padding: 34px 0; }
+
+    /* Responsivo (tablet e celular) */
+    @media (max-width: 900px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .graficos { grid-template-columns: 1fr; }
+      .nova { grid-template-columns: 1fr 1fr; }
+      .nova .campo-titulo { grid-column: 1 / -1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <header>
+      <div>
+        <h1>TaskFlow</h1>
+        <p id="saudacao">Organize suas tarefas e acompanhe seu progresso</p>
+      </div>
+      <button class="btn sec" id="botaoTema" type="button">Tema escuro</button>
+    </header>
+
+    <!-- DASHBOARD -->
+    <section class="stats">
+      <div class="card stat total"><div class="numero" id="sTotal">0</div><div class="rotulo">Total de tarefas</div></div>
+      <div class="card stat pend"><div class="numero" id="sPend">0</div><div class="rotulo">Pendentes</div></div>
+      <div class="card stat feitas"><div class="numero" id="sFeitas">0</div><div class="rotulo">Concluídas</div></div>
+      <div class="card stat atrasadas"><div class="numero" id="sAtras">0</div><div class="rotulo">Atrasadas</div></div>
+    </section>
+
+    <section class="graficos">
+      <div class="card">
+        <h2>Progresso geral</h2>
+        <div class="rosca-area">
+          <div class="rosca" id="rosca"><div class="miolo" id="percentual">0%</div></div>
+          <div class="legenda" id="legendaRosca"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Pendentes por prioridade</h2>
+        <div id="barrasPrioridade"></div>
+      </div>
+
+      <div class="card">
+        <h2>Concluídas nos últimos 7 dias</h2>
+        <div class="semana" id="semana"></div>
+      </div>
+    </section>
+
+    <!-- NOVA TAREFA -->
+    <section class="card" style="margin-bottom:20px">
+      <h2>Nova tarefa</h2>
+      <div class="nova">
+        <div class="campo-titulo">
+          <label for="entrada">Título</label>
+          <input type="text" id="entrada" maxlength="120" placeholder="O que precisa ser feito?">
+        </div>
+        <div>
+          <label for="prioridade">Prioridade</label>
+          <select id="prioridade">
+            <option value="alta">Alta</option>
+            <option value="media" selected>Média</option>
+            <option value="baixa">Baixa</option>
+          </select>
+        </div>
+        <div>
+          <label for="categoria">Categoria</label>
+          <select id="categoria">
+            <option>Faculdade</option>
+            <option>Trabalho</option>
+            <option>Pessoal</option>
+            <option>Projetos</option>
+          </select>
+        </div>
+        <div>
+          <label for="prazo">Prazo</label>
+          <input type="date" id="prazo">
+        </div>
+        <button class="btn" type="button" id="botaoAdd">Adicionar</button>
+      </div>
+      <div class="erro" id="erro"></div>
+    </section>
+
+    <!-- LISTA -->
+    <section class="card">
+      <div class="ferramentas">
+        <input type="text" id="busca" placeholder="Buscar tarefa...">
+        <div class="filtros" id="filtros">
+          <button type="button" data-filtro="todas" class="ativo">Todas</button>
+          <button type="button" data-filtro="pendentes">Pendentes</button>
+          <button type="button" data-filtro="feitas">Feitas</button>
+          <button type="button" data-filtro="atrasadas">Atrasadas</button>
+        </div>
+        <select id="ordem">
+          <option value="recentes">Mais recentes</option>
+          <option value="prioridade">Por prioridade</option>
+          <option value="prazo">Por prazo</option>
+        </select>
+        <div class="espaco"></div>
+        <button class="btn perigo" type="button" id="limpar">Limpar concluídas</button>
+      </div>
+      <ul id="lista"></ul>
+    </section>
+
+  </div>
+
+  <script>
+    /* ===== ESTADO =====
+       Decisão técnica: guardar tudo no localStorage (sem servidor) e proteger com try/catch,
+       porque alguns navegadores e prévias de arquivo bloqueiam o armazenamento. */
+    const CHAVE = "taskflow_tarefas";
+    const CHAVE_TEMA = "taskflow_tema";
+    let tarefas = [];
+    let filtroAtual = "todas";
+    let editandoId = null;
+
+    const PESO = { alta: 0, media: 1, baixa: 2 };
+    const COR = { alta: "var(--alta)", media: "var(--media)", baixa: "var(--baixa)" };
+    const NOME = { alta: "Alta", media: "Média", baixa: "Baixa" };
+
+    function ler(chave) {
+      try { return localStorage.getItem(chave); } catch (e) { return null; }
+    }
+    function gravar(chave, valor) {
+      try { localStorage.setItem(chave, valor); } catch (e) { /* segue sem salvar */ }
+    }
+
+    function carregar() {
+      try {
+        const dados = JSON.parse(ler(CHAVE));
+        tarefas = Array.isArray(dados) ? dados : [];
+      } catch (e) {
+        tarefas = [];
+      }
+    }
+    function salvar() { gravar(CHAVE, JSON.stringify(tarefas)); }
+
+    /* ===== DATAS ===== */
+    function dataISO(d) {
+      const p = n => String(n).padStart(2, "0");
+      return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
+    }
+    function hoje() { return dataISO(new Date()); }
+    function formatar(iso) {
+      if (!iso) return "";
+      const [a, m, d] = iso.split("-");
+      return d + "/" + m + "/" + a;
+    }
+    function atrasada(t) { return !t.feita && t.prazo && t.prazo < hoje(); }
+
+    /* ===== AÇÕES ===== */
+    const $ = id => document.getElementById(id);
+
+    function adicionar() {
+      const texto = $("entrada").value.trim();
+      if (texto.length < 3) {
+        $("erro").textContent = "Digite um título com pelo menos 3 caracteres.";
+        return;
+      }
+      $("erro").textContent = "";
+      tarefas.push({
+        id: Date.now() + Math.random(),
+        texto: texto,
+        prioridade: $("prioridade").value,
+        categoria: $("categoria").value,
+        prazo: $("prazo").value,
+        feita: false,
+        criadaEm: Date.now(),
+        concluidaEm: null
+      });
+      $("entrada").value = "";
+      $("prazo").value = "";
+      salvar();
+      desenhar();
+    }
+
+    function alternar(t) {
+      t.feita = !t.feita;
+      t.concluidaEm = t.feita ? Date.now() : null;
+      salvar(); desenhar();
+    }
+    function remover(t) {
+      tarefas = tarefas.filter(x => x.id !== t.id);
+      salvar(); desenhar();
+    }
+    function limparConcluidas() {
+      const qtd = tarefas.filter(t => t.feita).length;
+      if (qtd === 0) return;
+      if (confirm("Remover " + qtd + " tarefa(s) concluída(s)?")) {
+        tarefas = tarefas.filter(t => !t.feita);
+        salvar(); desenhar();
+      }
+    }
+
+    /* ===== FILTRO E ORDEM ===== */
+    function listaVisivel() {
+      const termo = $("busca").value.trim().toLowerCase();
+      let r = tarefas.filter(t => {
+        if (filtroAtual === "pendentes" && t.feita) return false;
+        if (filtroAtual === "feitas" && !t.feita) return false;
+        if (filtroAtual === "atrasadas" && !atrasada(t)) return false;
+        if (termo && !t.texto.toLowerCase().includes(termo)) return false;
+        return true;
+      });
+      const ordem = $("ordem").value;
+      if (ordem === "prioridade") {
+        r.sort((a, b) => PESO[a.prioridade] - PESO[b.prioridade]);
+      } else if (ordem === "prazo") {
+        r.sort((a, b) => (a.prazo || "9999").localeCompare(b.prazo || "9999"));
+      } else {
+        r.sort((a, b) => b.criadaEm - a.criadaEm);
+      }
+      return r;
+    }
+
+    /* ===== DESENHO DA LISTA ===== */
+    function criarItem(t) {
+      const li = document.createElement("li");
+      li.className = "tarefa" + (t.feita ? " feita" : "");
+
+      const faixa = document.createElement("div");
+      faixa.className = "faixa";
+      faixa.style.background = COR[t.prioridade];
+
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = t.feita;
+      check.addEventListener("change", () => alternar(t));
+
+      const corpo = document.createElement("div");
+      corpo.className = "corpo";
+
+      if (editandoId === t.id) {
+        const campo = document.createElement("input");
+        campo.type = "text";
+        campo.className = "edicao";
+        campo.value = t.texto;
+        campo.maxLength = 120;
+        const confirmar = () => {
+          const novo = campo.value.trim();
+          if (novo.length >= 3) t.texto = novo;
+          editandoId = null;
+          salvar(); desenhar();
+        };
+        campo.addEventListener("keydown", e => {
+          if (e.key === "Enter") confirmar();
+          if (e.key === "Escape") { editandoId = null; desenhar(); }
+        });
+        campo.addEventListener("blur", confirmar);
+        corpo.appendChild(campo);
+        setTimeout(() => campo.focus(), 0);
+      } else {
+        const titulo = document.createElement("div");
+        titulo.className = "titulo";
+        titulo.textContent = t.texto; // textContent evita injetar HTML por engano
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const p = document.createElement("span");
+        p.textContent = "Prioridade " + NOME[t.prioridade];
+        const c = document.createElement("span");
+        c.className = "tag";
+        c.textContent = t.categoria;
+        meta.append(c, p);
+        if (t.prazo) {
+          const d = document.createElement("span");
+          d.className = "tag" + (atrasada(t) ? " atraso" : "");
+          d.textContent = (atrasada(t) ? "Atrasada: " : "Prazo: ") + formatar(t.prazo);
+          meta.appendChild(d);
+        }
+        corpo.append(titulo, meta);
+      }
+
+      const acoes = document.createElement("div");
+      acoes.className = "acoes";
+      const editar = document.createElement("button");
+      editar.className = "icone";
+      editar.type = "button";
+      editar.textContent = "Editar";
+      editar.addEventListener("click", () => { editandoId = t.id; desenhar(); });
+      const del = document.createElement("button");
+      del.className = "icone del";
+      del.type = "button";
+      del.textContent = "Excluir";
+      del.addEventListener("click", () => remover(t));
+      acoes.append(editar, del);
+
+      li.append(faixa, check, corpo, acoes);
+      return li;
+    }
+
+    function desenharLista() {
+      const lista = $("lista");
+      lista.innerHTML = "";
+      const itens = listaVisivel();
+      if (itens.length === 0) {
+        const v = document.createElement("div");
+        v.className = "vazio";
+        v.textContent = tarefas.length === 0
+          ? "Nenhuma tarefa ainda. Adicione a primeira acima!"
+          : "Nenhuma tarefa encontrada com esse filtro.";
+        lista.appendChild(v);
+        return;
+      }
+      itens.forEach(t => lista.appendChild(criarItem(t)));
+    }
+
+    /* ===== DASHBOARD =====
+       Decisão: gráficos feitos só com CSS (conic-gradient e barras com largura/altura),
+       sem biblioteca externa. Assim o app abre offline e fica leve. */
+    function desenharDashboard() {
+      const total = tarefas.length;
+      const feitas = tarefas.filter(t => t.feita).length;
+      const pend = total - feitas;
+      const atras = tarefas.filter(atrasada).length;
+      const pct = total === 0 ? 0 : Math.round((feitas / total) * 100);
+
+      $("sTotal").textContent = total;
+      $("sPend").textContent = pend;
+      $("sFeitas").textContent = feitas;
+      $("sAtras").textContent = atras;
+
+      $("rosca").style.background =
+        "conic-gradient(var(--baixa) " + pct + "%, var(--borda) 0)";
+      $("percentual").textContent = pct + "%";
+      $("legendaRosca").innerHTML = "";
+      ["Concluídas: " + feitas, "Pendentes: " + pend].forEach(txt => {
+        const d = document.createElement("div");
+        d.textContent = txt;
+        $("legendaRosca").appendChild(d);
+      });
+
+      // Pendentes por prioridade
+      const box = $("barrasPrioridade");
+      box.innerHTML = "";
+      const maxP = Math.max(1, ...["alta", "media", "baixa"].map(
+        k => tarefas.filter(t => !t.feita && t.prioridade === k).length));
+      ["alta", "media", "baixa"].forEach(k => {
+        const qtd = tarefas.filter(t => !t.feita && t.prioridade === k).length;
+        const linha = document.createElement("div");
+        linha.className = "barra-linha";
+        const nome = document.createElement("span");
+        nome.className = "nome"; nome.textContent = NOME[k];
+        const fundo = document.createElement("div");
+        fundo.className = "barra-fundo";
+        const valor = document.createElement("div");
+        valor.className = "barra-valor";
+        valor.style.background = COR[k];
+        valor.style.width = (qtd / maxP) * 100 + "%";
+        fundo.appendChild(valor);
+        const q = document.createElement("span");
+        q.className = "qtd"; q.textContent = qtd;
+        linha.append(nome, fundo, q);
+        box.appendChild(linha);
+      });
+
+      // Concluídas nos últimos 7 dias
+      const semana = $("semana");
+      semana.innerHTML = "";
+      const dias = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        dias.push(d);
+      }
+      const contagens = dias.map(d => {
+        const iso = dataISO(d);
+        return tarefas.filter(t => t.concluidaEm && dataISO(new Date(t.concluidaEm)) === iso).length;
+      });
+      const maxS = Math.max(1, ...contagens);
+      dias.forEach((d, i) => {
+        const col = document.createElement("div");
+        col.className = "coluna";
+        const n = document.createElement("span");
+        n.className = "n"; n.textContent = contagens[i];
+        const pilar = document.createElement("div");
+        pilar.className = "pilar";
+        pilar.style.height = (contagens[i] / maxS) * 70 + "px";
+        const nomeDia = document.createElement("span");
+        nomeDia.className = "dia";
+        nomeDia.textContent = d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+        col.append(n, pilar, nomeDia);
+        semana.appendChild(col);
+      });
+    }
+
+    // Uma única função redesenha tudo: assim lista, filtros e dashboard nunca ficam fora de sincronia
+    function desenhar() {
+      desenharLista();
+      desenharDashboard();
+    }
+
+    /* ===== TEMA ===== */
+    function aplicarTema(tema) {
+      document.documentElement.setAttribute("data-tema", tema);
+      $("botaoTema").textContent = tema === "escuro" ? "Tema claro" : "Tema escuro";
+      gravar(CHAVE_TEMA, tema);
+    }
+
+    /* ===== EVENTOS ===== */
+    // Decisão: clique + Enter em vez de <form>, porque o "submit" pode ser bloqueado em algumas visualizações
+    $("botaoAdd").addEventListener("click", adicionar);
+    $("entrada").addEventListener("keydown", e => { if (e.key === "Enter") adicionar(); });
+    $("busca").addEventListener("input", desenharLista);
+    $("ordem").addEventListener("change", desenharLista);
+    $("limpar").addEventListener("click", limparConcluidas);
+    $("botaoTema").addEventListener("click", () => {
+      const atual = document.documentElement.getAttribute("data-tema");
+      aplicarTema(atual === "escuro" ? "claro" : "escuro");
+    });
+    document.querySelectorAll("#filtros button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        filtroAtual = btn.dataset.filtro;
+        document.querySelectorAll("#filtros button").forEach(b => b.classList.remove("ativo"));
+        btn.classList.add("ativo");
+        desenharLista();
+      });
+    });
+
+    /* ===== INÍCIO ===== */
+    const h = new Date().getHours();
+    $("saudacao").textContent =
+      (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite") + "! Organize suas tarefas e acompanhe seu progresso.";
+    aplicarTema(ler(CHAVE_TEMA) === "escuro" ? "escuro" : "claro");
+    carregar();
+    desenhar();
+  </script>
+</body>
+</html>
